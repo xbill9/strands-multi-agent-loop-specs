@@ -1,3 +1,4 @@
 # Compiled to requirements.txt by `make lock`. Released Strands uses a2a-sdk 0.3.
-strands-agents[a2a,gemini]>=1.70.0
+strands-agents[a2a]>=1.70.0
+botocore[crt]
 uvicorn

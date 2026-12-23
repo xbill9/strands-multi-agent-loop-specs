@@ -25,15 +25,21 @@ class LeafTest(unittest.TestCase):
             self.assertEqual(got["INSTRUCTION"], spec["instruction"], name)
             self.assertEqual(got["MODEL"], spec["model"], name)
 
+    def test_nothing_from_google_is_generated(self):
+        for name, spec in LOOP["leaves"].items():
+            src = render.leaf_agent(spec)
+            self.assertIn('MODEL = "us.amazon.nova-2-lite-v1:0"', src, name)
+            self.assertNotIn("gemini", src.lower(), name)
+
     def test_quotes_and_backslashes_survive(self):
         text = 'Say """hi""" and \\n and end with a quote"\n'
         self.assertEqual(constants(render.leaf_agent({**LOOP["leaves"]["researcher"], "instruction": text}))["INSTRUCTION"], text)
 
     def test_tools_and_schema(self):
-        self.assertIn("Gemini(MODEL, builtin_tools=[google_search])", render.leaf_agent(LOOP["leaves"]["researcher"]))
+        self.assertIn("Bedrock(MODEL, builtin_tools=[nova_grounding])", render.leaf_agent(LOOP["leaves"]["researcher"]))
         judge = render.leaf_agent(LOOP["leaves"]["judge"])
         self.assertIn('status: Literal["pass", "fail"]', judge)
-        self.assertIn("Gemini(MODEL, output_schema=JudgeFeedback)", judge)
+        self.assertIn("structured_output_model=JudgeFeedback", judge)
 
     def test_unsupported_spec_is_an_error(self):
         spec = LOOP["leaves"]["researcher"]

@@ -2,9 +2,9 @@
 
 from strands import Agent
 
-from app.leaf import Gemini
+from app.leaf import Bedrock
 
-MODEL = "gemini-3-flash-preview"
+MODEL = "us.amazon.nova-2-lite-v1:0"
 
 INSTRUCTION = """\
 You are an expert course creator.
@@ -25,7 +25,7 @@ def make_agent(context_id: str) -> Agent:
     return Agent(
         name="content_builder",
         description="Transforms research findings into a structured course.",
-        model=Gemini(MODEL),
+        model=Bedrock(MODEL),
         system_prompt=INSTRUCTION,
         callback_handler=None,
     )

@@ -1,26 +1,25 @@
 {
-  "target": "local",
   "trials_per_case": 5,
   "agents": {
     "researcher": {
       "trials": 20,
-      "passed": 17,
+      "passed": 20,
       "errors": 0,
       "metrics": {
         "searched": {
-          "passed": 17,
+          "passed": 20,
           "of": 20
         }
       },
-      "search_queries": 75
+      "search_queries": 20
     },
     "judge": {
       "trials": 50,
-      "passed": 41,
+      "passed": 50,
       "errors": 0,
       "metrics": {
         "judge_verdict_match": {
-          "passed": 41,
+          "passed": 50,
           "of": 50
         }
       },
@@ -28,11 +27,11 @@
     },
     "content_builder": {
       "trials": 20,
-      "passed": 20,
+      "passed": 19,
       "errors": 0,
       "metrics": {
         "course_structure_ok": {
-          "passed": 20,
+          "passed": 19,
           "of": 20
         }
       },

@@ -10,12 +10,10 @@ from __future__ import annotations
 
 import json
 import logging
-import subprocess
 import time
 from collections.abc import AsyncIterator
 from contextlib import suppress
 from dataclasses import dataclass
-from urllib.parse import urlparse
 
 import httpx
 from a2a.client import ClientConfig
@@ -180,38 +178,6 @@ def reply_text(node_result) -> str:
 # --------------------------------------------------------------------------- remote agents
 
 
-class _IdToken(httpx.Auth):
-    """Adds a Google ID token for the service's origin; none for loopback URLs.
-
-    On Cloud Run the token comes from the metadata server for the service's own
-    identity; on a workstation, from `gcloud auth print-identity-token`.
-    """
-
-    def __init__(self, url: str):
-        u = urlparse(url)
-        self.audience = f"{u.scheme}://{u.netloc}"
-        self.local = u.hostname in ("127.0.0.1", "localhost")
-        self.token: str | None = None
-        self.expires = 0.0
-
-    def _fetch(self) -> str:
-        try:
-            import google.auth.transport.requests
-            from google.oauth2 import id_token
-
-            return id_token.fetch_id_token(google.auth.transport.requests.Request(), self.audience)
-        except Exception as e:  # noqa: BLE001 -- not on GCP, or ADC is a user account
-            log.debug("metadata ID token unavailable (%s); using gcloud", e)
-            return subprocess.check_output(["gcloud", "auth", "print-identity-token", "-q"], text=True).strip()
-
-    def auth_flow(self, request):
-        if not self.local:
-            if not self.token or time.time() > self.expires:
-                self.token, self.expires = self._fetch(), time.time() + 45 * 60
-            request.headers["Authorization"] = f"Bearer {self.token}"
-        yield request
-
-
 class RemoteAgent(A2AAgent):
     """A leaf agent over A2A, for one pipeline run.
 
@@ -221,7 +187,7 @@ class RemoteAgent(A2AAgent):
     """
 
     def __init__(self, name: str, card_url: str, timeout: float = 600.0):
-        self.http = httpx.AsyncClient(auth=_IdToken(card_url), follow_redirects=True, timeout=timeout)
+        self.http = httpx.AsyncClient(follow_redirects=True, timeout=timeout)
         self.previous: str | None = None
         super().__init__(
             endpoint=card_url.removesuffix(CARD_PATH),

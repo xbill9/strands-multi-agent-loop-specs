@@ -2,9 +2,9 @@
 
 from strands import Agent
 
-from app.leaf import Gemini, google_search
+from app.leaf import Bedrock, nova_grounding
 
-MODEL = "gemini-3-flash-preview"
+MODEL = "us.amazon.nova-2-lite-v1:0"
 
 INSTRUCTION = """\
 You are an expert researcher. Your goal is to find comprehensive and accurate information on the user's topic.
@@ -19,7 +19,7 @@ def make_agent(context_id: str) -> Agent:
     return Agent(
         name="researcher",
         description="Gathers information on a topic using Google Search.",
-        model=Gemini(MODEL, builtin_tools=[google_search]),
+        model=Bedrock(MODEL, builtin_tools=[nova_grounding]),
         system_prompt=INSTRUCTION,
         callback_handler=None,
     )

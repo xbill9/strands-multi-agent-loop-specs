@@ -3,10 +3,15 @@
 
 source: https://github.com/xbill9/multi-agent-loop-agents-cli
 
-# Replaces service_prefix in specs/loop.yaml: the ADK services keep acli-.
-service_prefix: strands-spec-
+# The specs name Google's model and search tool; this build runs on Amazon Bedrock.
+# A model or tool with no entry here is an error.
+aws_region: us-east-1
+models:
+  gemini-3-flash-preview: us.amazon.nova-2-lite-v1:0
+tools:
+  google_search: nova_grounding  # Nova's built-in web search (US regions)
 
-# Replaces local_ports, so both builds can run on one machine.
+# Replaces local_ports, so the builds can run side by side.
 local_ports:
   researcher: 8301
   judge: 8302

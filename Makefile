@@ -1,28 +1,25 @@
 # The multi-agent-loop course creator on Strands Agents, generated from the YAML specs of
-# multi-agent-loop-agents-cli: specs/ -> build/ -> Cloud Run.
+# multi-agent-loop-agents-cli, on Amazon Bedrock: specs/ -> build/.
 
 TRIALS ?= 1
-TARGET ?= local
 FROM ?=
 PROMPT ?= Create a course about the history of coffee.
 
 LOOPGEN := python3 -m loopgen
 
-.PHONY: all help sync lock install lint test test-image check plan diff generate apply up up-docker ask eval destroy clean
+.PHONY: all help sync lock install lint test test-image check plan diff generate up up-docker ask eval clean
 
 all: help
 
 help:
 	@echo "make sync        copy specs/ from multi-agent-loop-agents-cli (FROM=../checkout for a local one)"
-	@echo "make plan        what generate and apply would change"
+	@echo "make plan        what generate would change"
 	@echo "make diff        plan, with a unified diff of every changed file"
 	@echo "make generate    specs/ -> build/"
-	@echo "make up-docker   run the four agents on 8301-8304 in the images the deploy uses"
+	@echo "make up-docker   run the four agents on 8301-8304 in their containers"
 	@echo "make up          the same with python3"
-	@echo "make ask         one prompt through the orchestrator (TARGET=local|cloud, PROMPT=...)"
-	@echo "make eval        the specs' eval cases on each leaf (TARGET=local|cloud, TRIALS=n)"
-	@echo "make apply       generate, deploy the services that changed (private), grant run.invoker"
-	@echo "make destroy     delete the Cloud Run services recorded in state/"
+	@echo "make ask         one prompt through the orchestrator (PROMPT=...)"
+	@echo "make eval        the specs' eval cases on each leaf (TRIALS=n)"
 	@echo "make install     what loopgen, make up and the tests need, into python3"
 	@echo "make lock        resolve loopgen/template/requirements.txt again (needs uv)"
 	@echo "make lint        ruff"
@@ -36,10 +33,10 @@ sync:
 lock:
 	cd loopgen/template && uv pip compile -q --upgrade --python-version 3.14 --no-header --no-annotate requirements.in -o requirements.txt
 
-# The strands extras pin a2a-sdk<0.4 and google-genai<3, which would downgrade a machine that also
-# has google-adk. If the imports already work, install nothing; else use make up-docker on such a machine.
+# Strands' a2a extra pins a2a-sdk<0.4, which would downgrade a machine that has a newer one. If the
+# imports already work, install nothing; on such a machine without Strands, use make up-docker.
 install:
-	python3 -c "import yaml, uvicorn, strands.multiagent.a2a, strands.models.gemini" || python3 -m pip install pyyaml -r loopgen/template/requirements.in
+	python3 -c "import yaml, uvicorn, strands.multiagent.a2a, strands.models.bedrock" || python3 -m pip install pyyaml -r loopgen/template/requirements.in
 
 lint:
 	ruff check .
@@ -73,16 +70,10 @@ up-docker:
 	$(LOOPGEN) up --docker
 
 ask:
-	$(LOOPGEN) ask --target $(TARGET) "$(PROMPT)"
+	$(LOOPGEN) ask "$(PROMPT)"
 
 eval:
-	$(LOOPGEN) eval --target $(TARGET) --trials $(TRIALS)
-
-apply:
-	$(LOOPGEN) apply
-
-destroy:
-	$(LOOPGEN) destroy
+	$(LOOPGEN) eval --trials $(TRIALS)
 
 clean:
 	rm -rf .loopgen .ruff_cache

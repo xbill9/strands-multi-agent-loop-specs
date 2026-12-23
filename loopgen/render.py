@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-TOOLS = {"google_search"}  # names exported by template/leaf.py
+TOOLS = {"nova_grounding"}  # names exported by template/leaf.py
 LEAF_KEYS = {"name", "description", "instruction", "tools", "output_schema", "evals", "model"}
 TYPES = {"str", "int", "float", "bool"}
 
@@ -57,21 +57,21 @@ def leaf_agent(spec: dict) -> str:
         raise SpecError(f"{spec['name']}: unknown tool(s) {unknown}; known: {sorted(TOOLS)}")
     schema = spec.get("output_schema")
     if tools and schema:
-        raise SpecError(f"{spec['name']}: Gemini built-in tools and output_schema cannot be combined")
+        raise SpecError(f"{spec['name']}: built-in tools and output_schema cannot be combined")
 
     std = ["from typing import Literal"] if schema and any("enum" in f for f in schema["fields"].values()) else []
     third = (["from pydantic import BaseModel, Field"] if schema else []) + ["from strands import Agent"]
-    ours = [f"from app.leaf import {', '.join(['Gemini', *sorted(tools)])}"]
+    ours = [f"from app.leaf import {', '.join(['Bedrock', *sorted(tools)])}"]
     imports = "\n\n".join("\n".join(g) for g in (std, third, ours) if g)
 
     model = ["MODEL"]
     model += [f"builtin_tools=[{', '.join(tools)}]"] if tools else []
-    model += [f"output_schema={schema['name']}"] if schema else []
     kwargs = [
         f"name={_py(spec['name'])}",
         f"description={_py(spec['description'])}",
-        f"model=Gemini({', '.join(model)})",
+        f"model=Bedrock({', '.join(model)})",
         "system_prompt=INSTRUCTION",
+        *([f"structured_output_model={schema['name']}"] if schema else []),
         "callback_handler=None",
     ]
     return (

@@ -5,9 +5,9 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from strands import Agent
 
-from app.leaf import Gemini
+from app.leaf import Bedrock
 
-MODEL = "gemini-3-flash-preview"
+MODEL = "us.amazon.nova-2-lite-v1:0"
 
 INSTRUCTION = """\
 You are a strict editor and fact-checker.
@@ -30,7 +30,8 @@ def make_agent(context_id: str) -> Agent:
     return Agent(
         name="judge",
         description="Evaluates research findings for completeness and accuracy.",
-        model=Gemini(MODEL, output_schema=JudgeFeedback),
+        model=Bedrock(MODEL),
         system_prompt=INSTRUCTION,
+        structured_output_model=JudgeFeedback,
         callback_handler=None,
     )

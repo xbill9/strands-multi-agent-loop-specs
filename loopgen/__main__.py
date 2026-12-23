@@ -1,14 +1,12 @@
 """loopgen: build the course-creator loop on Strands Agents from the YAML specs.
 
 python3 -m loopgen sync       copy specs/ from multi-agent-loop-agents-cli, pinned to its commit
-python3 -m loopgen plan       what generate and apply would change
+python3 -m loopgen plan       what generate would change
 python3 -m loopgen generate   specs -> build/
 python3 -m loopgen check      exit 1 if specs/ was edited here or build/ is stale
 python3 -m loopgen up         run every agent locally (python3, or --docker)
-python3 -m loopgen ask "..."  one prompt through the orchestrator, local or deployed
-python3 -m loopgen eval       the specs' eval cases against each leaf, local or deployed
-python3 -m loopgen apply      generate, then deploy what changed to Cloud Run
-python3 -m loopgen destroy    delete the Cloud Run services in state/
+python3 -m loopgen ask "..."  one prompt through the orchestrator
+python3 -m loopgen eval       the specs' eval cases against each leaf
 """
 
 from __future__ import annotations
@@ -40,8 +38,6 @@ BUILD = ROOT / "build"
 TEMPLATE = ROOT / "loopgen" / "template"
 WORK = ROOT / ".loopgen"
 STAGING = WORK / "staging"
-STATE = ROOT / "state" / "deployed.json"
-CARD = "/a2a/app/.well-known/agent-card.json"
 IGNORED = {"__pycache__", ".ruff_cache"}
 
 
@@ -52,11 +48,18 @@ def load_specs() -> dict:
     """specs/loop.yaml with the leaf specs in it and strands.yaml on top."""
     loop = yaml.safe_load((SPECS / "loop.yaml").read_text())
     over = yaml.safe_load((ROOT / "strands.yaml").read_text())
-    loop.update({k: over[k] for k in ("service_prefix", "local_ports")})
+    loop.update({k: over[k] for k in ("aws_region", "local_ports")})
+
+    def mapped(kind: str, name: str) -> str:
+        if name not in over[kind]:
+            raise render.SpecError(f"strands.yaml has no entry for {name!r} under {kind}")
+        return over[kind][name]
+
     leaves = {}
     for rel in loop["agents"]:
         spec = yaml.safe_load((ROOT / rel).read_text())
-        spec.setdefault("model", loop["model"])
+        spec["model"] = mapped("models", spec.get("model", loop["model"]))
+        spec["tools"] = [mapped("tools", t) for t in spec.get("tools") or []]
         leaves[spec["name"]] = spec
     loop["leaves"] = leaves
     loop["source"] = over["source"]
@@ -71,8 +74,8 @@ def project_dir(name: str) -> str:
     return name.replace("_", "-")
 
 
-def service_name(loop: dict, name: str) -> str:
-    return loop["service_prefix"] + project_dir(name)
+def image(name: str) -> str:
+    return f"loopgen-strands-{project_dir(name)}"
 
 
 def files_in(d: Path) -> dict[str, Path]:
@@ -156,117 +159,17 @@ def cmd_check(args) -> int:
     return 0 if ok else 1
 
 
-# --------------------------------------------------------------------------- plan and apply
-
-
-def load_state() -> dict:
-    return json.loads(STATE.read_text()) if STATE.exists() else {}
-
-
-def save_state(state: dict) -> None:
-    STATE.parent.mkdir(exist_ok=True)
-    STATE.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n")
-
-
-def model_env(loop: dict) -> dict[str, str]:
-    return {"GOOGLE_CLOUD_PROJECT": loop["project"], "GOOGLE_CLOUD_LOCATION": "global"}
-
-
-def cloud_env(loop: dict, name: str, state: dict) -> dict[str, str]:
-    """The orchestrator's env: its leaves' cards. A leaf's: the model project (APP_URL is added at deploy)."""
-    if name != loop["orchestrator"]["name"]:
-        return model_env(loop)
-    return {f"{n.upper()}_AGENT_CARD_URL": state[n]["url"] + CARD for n in loop["leaves"] if n in state}
-
-
-def desired_hash(loop: dict, name: str, pdir: Path, state: dict) -> str:
-    h = hashlib.sha256()
-    for rel, p in files_in(pdir).items():
-        h.update(rel.encode() + b"\0" + p.read_bytes() + b"\0")
-    where = [loop["project"], loop["region"], service_name(loop, name)]
-    h.update(json.dumps([where, loop.get("deploy") or {}, cloud_env(loop, name, state)], sort_keys=True).encode())
-    return h.hexdigest()[:16]
-
-
 def cmd_plan(args) -> int:
-    loop, state = load_specs(), load_state()
+    loop = load_specs()
     generate_into(loop, STAGING)
-    print(f"loop {loop['name']} (Strands) -> project {loop['project']}, {loop['region']}\n")
-    counts = {"+": 0, "~": 0, "=": 0}
-    for name in names(loop):
-        new, old = STAGING / project_dir(name), BUILD / project_dir(name)
-        diff, have = changed_files(new, old), state.get(name)
-        mark = "+" if not have else "=" if have["hash"] == desired_hash(loop, name, new, state) else "~"
-        counts[mark] += 1
-        print(f"  {mark} {service_name(loop, name):30} { {'+': 'create', '~': 'update', '=': 'no change'}[mark] }")
-        if have and have.get("deploy") != (loop.get("deploy") or {}):
-            print(f"      deploy settings: {have.get('deploy')} -> {loop.get('deploy') or {}}")
-        for d in diff:
-            print(f"      {d}")
-            if args.diff and d[0] == "~":
-                f = d[1:]
-                a, b = (old / f).read_text().splitlines(True), (new / f).read_text().splitlines(True)
-                sys.stdout.writelines(difflib.unified_diff(a, b, f"build/{f}", f"specs/{f}"))
-    gone = [n for n in state if n not in names(loop)]
-    for n in gone:
-        print(f"  - {state[n]['service']:30} no longer in specs; `make destroy` deletes it")
-    print(f"\nPlan: {counts['+']} to add, {counts['~']} to change, {len(gone)} to destroy.")
-    return 0
-
-
-def gcloud(*args: str, **kw) -> str:
-    res = subprocess.run(["gcloud", *args, "--quiet"], text=True, capture_output=True, check=False, **kw)
-    if res.returncode:
-        raise SystemExit(f"gcloud {' '.join(args[:4])} failed:\n{res.stderr[-3000:]}")
-    return res.stdout.strip()
-
-
-def cmd_apply(args) -> int:
-    loop, state = load_specs(), load_state()
-    cmd_generate(args)
-    where = ["--project", loop["project"], "--region", loop["region"]]
-    number = gcloud("projects", "describe", loop["project"], "--format=value(projectNumber)")
-    flags = [x for k, v in (loop.get("deploy") or {}).items() for x in ("--" + k.replace("_", "-"), str(v))]
-    orch = loop["orchestrator"]["name"]
-    for name in names(loop):  # leaves first: the orchestrator needs their URLs
-        svc, want = service_name(loop, name), desired_hash(loop, name, BUILD / project_dir(name), state)
-        if state.get(name, {}).get("hash") == want and not args.force:
-            print(f"= {svc} up to date")
-            continue
-        print(f"~ deploying {svc}", flush=True)
-        # Cloud Run's URL for a service is known before it exists; the agent card has to carry it.
-        url = f"https://{svc}-{number}.{loop['region']}.run.app"
-        env = {**cloud_env(loop, name, state), "APP_URL": url}
-        t0 = time.time()
-        gcloud("run", "deploy", svc, "--source", str(BUILD / project_dir(name)), *where, *flags,
-               "--no-allow-unauthenticated", "--set-env-vars", ",".join(f"{k}={v}" for k, v in env.items()))  # fmt: skip
-        state[name] = {
-            "service": svc,
-            "url": url,
-            "hash": want,
-            "deploy": loop.get("deploy") or {},
-            "deployed_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "seconds": round(time.time() - t0),
-        }
-        save_state(state)
-        print(f"  {url}  ({state[name]['seconds']} s)")
-    sa = gcloud("run", "services", "describe", service_name(loop, orch), *where,
-                "--format=value(spec.template.spec.serviceAccountName)")  # fmt: skip
-    member = f"serviceAccount:{sa or number + '-compute@developer.gserviceaccount.com'}"
-    for leaf in loop["leaves"]:
-        gcloud("run", "services", "add-iam-policy-binding", service_name(loop, leaf), *where,
-               "--member", member, "--role", "roles/run.invoker")  # fmt: skip
-    print(f"granted roles/run.invoker on the {len(loop['leaves'])} leaf services to the orchestrator's account")
-    return 0
-
-
-def cmd_destroy(args) -> int:
-    loop, state = load_specs(), load_state()
-    for name, s in list(state.items()):
-        gcloud("run", "services", "delete", s["service"], "--project", loop["project"], "--region", loop["region"])
-        print(f"- {s['service']}")
-        state.pop(name)
-        save_state(state)
+    diff = changed_files(STAGING, BUILD)
+    for d in diff:
+        print(f"  {d}")
+        if args.diff and d[0] == "~":
+            f = d[1:]
+            a, b = (BUILD / f).read_text().splitlines(True), (STAGING / f).read_text().splitlines(True)
+            sys.stdout.writelines(difflib.unified_diff(a, b, f"build/{f}", f"specs/{f}"))
+    print(f"{len(diff)} file(s) in build/ would change")
     return 0
 
 
@@ -278,24 +181,23 @@ def cmd_up(args) -> int:
     loop = load_specs()
     logs = WORK / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    adc = Path(
-        os.environ.get("GOOGLE_APPLICATION_CREDENTIALS") or Path.home() / ".config/gcloud/application_default_credentials.json"
-    )
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     if args.docker:
         for name in names(loop):
-            tag = f"loopgen-{service_name(loop, name)}"
+            tag = image(name)
             print(f"building {tag}", flush=True)
             subprocess.run(["docker", "build", "-q", "-t", tag, str(BUILD / project_dir(name))], check=True)
     procs = []
     try:
         for name in names(loop):
             port = str(loop["local_ports"][name])
-            env = {**model_env(loop), "APP_URL": f"http://127.0.0.1:{port}", "HOST": "127.0.0.1", "PORT": port}
+            env = {"AWS_REGION": loop["aws_region"], "APP_URL": f"http://127.0.0.1:{port}", "HOST": "127.0.0.1", "PORT": port}
             if args.docker:
-                tag = f"loopgen-{service_name(loop, name)}"
+                tag = image(name)
                 cmd = ["docker", "run", "--rm", "--init", "--name", tag, "--network", "host", "--user", str(os.getuid()),
-                       "-v", f"{adc}:/adc.json:ro", "-e", "GOOGLE_APPLICATION_CREDENTIALS=/adc.json",
+                       # `aws login` credentials refresh themselves through files in ~/.aws, so it is writable.
+                       "-v", f"{Path.home() / '.aws'}:/tmp/home/.aws", "-e", "HOME=/tmp/home",
+                       "-e", "AWS_PROFILE",
                        *[x for k, v in env.items() for x in ("-e", f"{k}={v}")], tag]  # fmt: skip
             else:
                 cmd = [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", port]
@@ -319,27 +221,20 @@ def cmd_up(args) -> int:
 # --------------------------------------------------------------------------- ask and eval
 
 
-def endpoint(loop: dict, name: str, target: str) -> tuple[str, dict[str, str]]:
+def endpoint(loop: dict, name: str) -> str:
+    return f"http://127.0.0.1:{loop['local_ports'][name]}/run"
+
+
+def post(url: str, body: dict):
     headers = {"Content-Type": "application/json"}
-    if target == "local":
-        return f"http://127.0.0.1:{loop['local_ports'][name]}", headers
-    state = load_state()
-    if name not in state:
-        raise SystemExit(f"{name} is not deployed: run `make apply`")
-    headers["Authorization"] = "Bearer " + gcloud("auth", "print-identity-token")
-    return state[name]["url"], headers
-
-
-def post(url: str, headers: dict, body: dict):
     return urllib.request.urlopen(urllib.request.Request(url, json.dumps(body).encode(), headers), timeout=900)
 
 
 def cmd_ask(args) -> int:
     """One prompt through the orchestrator; print each turn as it finishes, then the course."""
     loop = load_specs()
-    base, headers = endpoint(loop, loop["orchestrator"]["name"], args.target)
     events = []
-    with post(base + "/run", headers, {"prompt": args.prompt}) as r:
+    with post(endpoint(loop, loop["orchestrator"]["name"]), {"prompt": args.prompt}) as r:
         for line in r:
             ev = json.loads(line)
             events.append(ev)
@@ -349,7 +244,7 @@ def cmd_ask(args) -> int:
     last = events[-1] if events else {"type": "error", "error": "no reply"}
     if args.save:
         Path(args.save).parent.mkdir(parents=True, exist_ok=True)
-        doc = {"target": args.target, "prompt": args.prompt, "events": events}
+        doc = {"prompt": args.prompt, "events": events}
         Path(args.save).write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     if last["type"] != "result":
         print(f"FAILED: {last.get('error', last)}")
@@ -393,22 +288,22 @@ def grade(spec: dict, case: dict, reply: dict) -> dict[str, dict]:
 
 def cmd_eval(args) -> int:
     loop = load_specs()
-    out = ROOT / "results" / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-{args.target}"
-    summary: dict = {"target": args.target, "trials_per_case": args.trials, "agents": {}}
+    out = ROOT / "results" / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-local"
+    summary: dict = {"trials_per_case": args.trials, "agents": {}}
     failed = False
     for name, spec in loop["leaves"].items():
         if "evals" not in spec or (args.agent and name not in args.agent):
             continue
-        base, headers = endpoint(loop, name, args.target)
+        url = endpoint(loop, name)
         cases = json.loads((ROOT / spec["evals"]["dataset"]).read_text())["eval_cases"]
         if long := [c["eval_id"] for c in cases if len(c["conversation"]) != 1]:
             raise SystemExit(f"{name}: multi-turn eval cases are not supported: {long}")
 
-        def trial(job, spec=spec, base=base, headers=headers):
+        def trial(job, spec=spec, url=url):
             case, n = job
             row = {"eval_id": case["eval_id"], "trial": n}
             try:
-                with post(base + "/run", headers, {"prompt": content_text(case["conversation"][0]["user_content"])}) as r:
+                with post(url, {"prompt": content_text(case["conversation"][0]["user_content"])}) as r:
                     reply = json.load(r)
                 return {**row, "reply": reply, "scores": grade(spec, case, reply)}
             except (OSError, ValueError) as e:
@@ -458,18 +353,13 @@ def main() -> int:
     p.add_argument("--docker", action="store_true", help="build and run the images the deploy uses")
     p = sub.add_parser("ask")
     p.add_argument("prompt")
-    p.add_argument("--target", choices=["local", "cloud"], default="local")
     p.add_argument("--width", type=int, default=140)
     p.add_argument("--full", action="store_true", help="print the whole course")
     p.add_argument("--save", help="write the events to this JSON file")
     p = sub.add_parser("eval")
-    p.add_argument("--target", choices=["local", "cloud"], default="local")
     p.add_argument("--trials", type=int, default=1)
     p.add_argument("--concurrency", type=int, default=8)
     p.add_argument("--agent", action="append", help="only this agent (repeatable)")
-    p = sub.add_parser("apply")
-    p.add_argument("--force", action="store_true", help="deploy every service even if unchanged")
-    sub.add_parser("destroy")
     args = ap.parse_args()
     return globals()[f"cmd_{args.cmd}"](args)
 

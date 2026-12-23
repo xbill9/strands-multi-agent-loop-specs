@@ -1,7 +1,8 @@
-"""What every generated leaf agent shares: Gemini on Vertex AI, and the A2A server."""
+"""What every generated leaf agent shares: Nova on Amazon Bedrock, and the A2A server."""
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import time
@@ -9,76 +10,67 @@ from collections.abc import Callable
 
 from a2a.types import AgentSkill
 from fastapi import FastAPI
-from google import genai
-from google.genai import types
 from pydantic import BaseModel
 from strands import Agent
-from strands.models.gemini import GeminiModel
+from strands.models.bedrock import BedrockModel
 from strands.multiagent.a2a import A2AServer
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 log = logging.getLogger("loop.leaf")
 
-google_search = types.Tool(google_search=types.GoogleSearch())
+# Nova's built-in web search. Bedrock runs it inside the model call.
+nova_grounding = {"systemTool": {"name": "nova_grounding"}}
+
+# Nova 2 Lite's default output limit can stop a course part way.
+MAX_TOKENS = 10000
 
 
-class _Recording:
-    """A genai client (or part of one) that notes the Google Search queries in each streamed reply.
+class Bedrock(BedrockModel):
+    """BedrockModel with Bedrock's built-in tools, and the search queries they ran kept in `searches`."""
 
-    Strands' GeminiModel drops grounding metadata from the stream, and it is the only
-    record of whether the model searched. The built-in tools are set again as objects:
-    GeminiModel sends them as dicts, and google-genai 3.x drops the empty google_search one.
-    """
-
-    def __init__(self, target, searches: list[str], tools: list[types.Tool]):
-        self._target, self._searches, self._tools = target, searches, tools
-
-    def __getattr__(self, name):
-        value = getattr(self._target, name)
-        return _Recording(value, self._searches, self._tools) if name in ("aio", "models") else value
-
-    async def generate_content_stream(self, *, config: dict, **kwargs):
-        if self._tools:
-            config = {**config, "tools": self._tools}
-        stream = await self._target.generate_content_stream(config=config, **kwargs)
-
-        async def chunks():
-            async for chunk in stream:
-                for c in chunk.candidates or []:
-                    for q in (c.grounding_metadata and c.grounding_metadata.web_search_queries) or []:
-                        if q not in self._searches:
-                            self._searches.append(q)
-                            log.info("google_search %r", q)
-                yield chunk
-
-        return chunks()
-
-
-class Gemini(GeminiModel):
-    """GeminiModel on Vertex AI, with three attempts per request and the search queries kept in `searches`.
-
-    `output_schema` goes to Gemini as its response schema, and the reply is the JSON text.
-    Strands' own structured_output_model sends it as a forced tool call instead, and with
-    that the judge fails research it passes with the response schema (see README).
-    """
-
-    def __init__(
-        self,
-        model_id: str,
-        builtin_tools: list[types.Tool] | None = None,
-        output_schema: type[BaseModel] | None = None,
-    ):
+    def __init__(self, model_id: str, builtin_tools: list[dict] | None = None):
         self.searches: list[str] = []
-        client = genai.Client(
-            vertexai=True,
-            project=os.environ["GOOGLE_CLOUD_PROJECT"],
-            location=os.environ.get("GOOGLE_CLOUD_LOCATION", "global"),
-            http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=3)),
+        self._builtin = bool(builtin_tools)
+        extra = {"additional_args": {"toolConfig": {"tools": builtin_tools}}} if builtin_tools else {}
+        super().__init__(
+            model_id=model_id,
+            region_name=os.environ.get("AWS_REGION", "us-east-1"),
+            max_tokens=MAX_TOKENS,
+            **extra,
         )
-        extra: dict = {"gemini_tools": builtin_tools} if builtin_tools else {}
-        if output_schema:
-            extra["params"] = {"response_mime_type": "application/json", "response_schema": output_schema.model_json_schema()}
-        super().__init__(client=_Recording(client, self.searches, builtin_tools or []), model_id=model_id, **extra)
+
+    async def stream(self, *args, **kwargs):
+        """The model's events; with built-in tools, only its text, as one block.
+
+        Bedrock streams a built-in tool's call and result as tool blocks. Strands would take
+        the call for one of the agent's own tools, fail to find it, and call the model again.
+        """
+        events = super().stream(*args, **kwargs)
+        if not self._builtin:
+            async for event in events:
+                yield event
+            return
+        query, opened = "", False
+        async for event in events:
+            if "contentBlockStart" in event:
+                query = ""
+            elif "contentBlockDelta" in event:
+                delta = event["contentBlockDelta"]["delta"]
+                query += (delta.get("toolUse") or {}).get("input", "")
+                if "text" in delta:
+                    if not opened:
+                        yield {"contentBlockStart": {"start": {}}}
+                    opened = True
+                    yield {"contentBlockDelta": {"delta": {"text": delta["text"]}}}
+            elif "contentBlockStop" in event:
+                if query:
+                    self.searches.append(json.loads(query).get("query", query))
+                    log.info("search %r", self.searches[-1])
+                query = ""
+            else:
+                if "messageStop" in event and opened:
+                    yield {"contentBlockStop": {}}
+                yield event
 
 
 class RunRequest(BaseModel):
