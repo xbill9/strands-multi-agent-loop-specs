@@ -64,12 +64,14 @@ def leaf_agent(spec: dict) -> str:
     ours = [f"from app.leaf import {', '.join(['Gemini', *sorted(tools)])}"]
     imports = "\n\n".join("\n".join(g) for g in (std, third, ours) if g)
 
+    model = ["MODEL"]
+    model += [f"builtin_tools=[{', '.join(tools)}]"] if tools else []
+    model += [f"output_schema={schema['name']}"] if schema else []
     kwargs = [
         f"name={_py(spec['name'])}",
         f"description={_py(spec['description'])}",
-        f"model=Gemini(MODEL{', [' + ', '.join(tools) + ']' if tools else ''})",
+        f"model=Gemini({', '.join(model)})",
         "system_prompt=INSTRUCTION",
-        *([f"structured_output_model={schema['name']}"] if schema else []),
         "callback_handler=None",
     ]
     return (

@@ -30,8 +30,7 @@ def make_agent(context_id: str) -> Agent:
     return Agent(
         name="judge",
         description="Evaluates research findings for completeness and accuracy.",
-        model=Gemini(MODEL),
+        model=Gemini(MODEL, output_schema=JudgeFeedback),
         system_prompt=INSTRUCTION,
-        structured_output_model=JudgeFeedback,
         callback_handler=None,
     )

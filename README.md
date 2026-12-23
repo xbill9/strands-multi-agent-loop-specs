@@ -14,7 +14,19 @@ build/<agent>/         four small projects: app/agent.py from the spec, the runt
 Cloud Run: strands-spec-researcher, -judge, -content-builder, -orchestrator (private)
 ```
 
-Status, 2026-12-23: the offline tests pass on Strands 1.70.0 (in the image) and on a 1.67.0 build with a2a-sdk 1.4.1, and the four containers start and serve their agent cards. **The loop has not yet been run against Gemini, and nothing has been deployed to Cloud Run.**
+## Results, 2026-12-23
+
+`gemini-3-flash-preview` on Vertex AI, the four containers on one machine, five trials per eval case. The ADK rows are from [that repo's notes](https://github.com/xbill9/multi-agent-loop-agents-cli/blob/main/NOTES.md) (2026-12-18, local).
+
+| Build | Judge gave the labeled verdict | Course structure ok | Researcher searched |
+| --- | --- | --- | --- |
+| ADK (Agents CLI) | 50 of 50 | 20 of 20 | 20 of 20 |
+| Strands | 50 of 50 | 20 of 20 | 18 of 20 |
+| Microsoft Agent Framework | 50 of 50 | 20 of 20 | 17 of 20 |
+
+- ⚠️ The researcher sometimes answers from memory. The model decides whether to use Google Search, and calls through google-genai with no agent framework skipped it too.
+- 🟢 Four full runs (coffee, Tokyo 2020, curling, A2A agent cards) all passed the judge in round one and wrote a course, in 37.0 to 42.1 s. Events: `results/ask-local-*.json`; evals: `results/20261223T195040Z-local/`.
+- ⚠️ Cloud Run: `make apply` is written and has not been run.
 
 ## What a spec turns into
 
@@ -22,7 +34,7 @@ Status, 2026-12-23: the offline tests pass on Strands 1.70.0 (in the image) and 
 | --- | --- | --- |
 | `instruction`, `description`, `model` | `Agent(...)`, `Gemini` | `strands.Agent(...)`, `GeminiModel` on Vertex AI |
 | `tools: [google_search]` | ADK's `google_search` | Gemini's built-in Google Search through `gemini_tools` |
-| `output_schema` | `output_schema=` | the same Pydantic model as `structured_output_model=` |
+| `output_schema` | `output_schema=` | the same Pydantic model as Gemini's response schema |
 | `pipeline` steps | `SequentialAgent` | edges of one Strands `Graph` |
 | `loop`, `max_iterations`, `exit_when` | `LoopAgent` with a state check | conditional edges back to the first agent of the loop |
 | each leaf over A2A | `RemoteA2aAgent` | `A2AAgent`, same card path (`/a2a/app/.well-known/agent-card.json`) |
@@ -36,6 +48,10 @@ A spec key the generator does not know is an error, so nothing in a spec is drop
 `Pipeline.next_agent` in `loopgen/template/pipeline.py` decides who goes next from the turns so far. The graph has an edge between every pair of agents, open only when its target is next, so each agent gets the original request plus the latest reply of every other agent that has run. From its second turn an agent also gets its own previous reply.
 
 When `max_iterations` is used up without a pass, the content builder still runs, as in the ADK build. The final `/run` line says so: `"loops": {"research_loop": {"rounds": 3, "exited": false}}`.
+
+### `output_schema` is a response schema, not a tool
+
+Strands' `structured_output_model` gives the model the schema as a tool to call. With it the judge gave the labeled verdict in 41 of 50 trials (`results/20261223T194445Z-local/`): all nine misses were good research it failed. The generated judge sends the schema as Gemini's response schema instead, and scores 50 of 50. The same split shows with google-genai alone, on the five "pass" cases six times each: 30 of 30 with the response schema, 20 of 30 with the tool.
 
 ### Differences from the ADK build
 
@@ -64,11 +80,12 @@ To change an agent, edit its YAML in multi-agent-loop-agents-cli and push, then 
 
 ## Tests
 
-`make test` needs no credentials. It renders every spec, and runs the generated pipeline over real A2A servers on 127.0.0.1 with a scripted model: pass on round one, fail then pass, three failed rounds, and a leaf that crashes. `make test-image` runs the pipeline tests inside the image on its pinned packages.
+`make test` needs no credentials. It renders every spec, and runs the generated pipeline over real A2A servers on 127.0.0.1 with a scripted model: pass on round one, fail then pass, three failed rounds, and a leaf that crashes. It also runs each generated leaf through its Gemini client with the API faked. `make test-image` runs the pipeline and leaf tests inside the image on its pinned packages.
 
 ## Related
 
 - [multi-agent-loop-agents-cli](https://github.com/xbill9/multi-agent-loop-agents-cli): the specs, and the ADK build
+- [maf-multi-agent-loop-specs](https://github.com/xbill9/maf-multi-agent-loop-specs): the same specs on Microsoft Agent Framework
 - [strands-multi-agent-loop-bedrock](https://github.com/xbill9/strands-multi-agent-loop-bedrock): the hand-written Strands loop on Amazon Nova 2 Lite and AgentCore
 
 Agent instructions follow GoogleCloudPlatform/devrel-demos (Apache 2.0) by way of multi-agent-loop.

@@ -5,25 +5,20 @@ Runs the generated build/orchestrator/app/agent.py. No network beyond 127.0.0.1,
 
 import asyncio
 import json
-import sys
 import threading
 import time
 import unittest
 from dataclasses import replace
-from pathlib import Path
 
 import uvicorn
 from strands import Agent
 from strands.models import Model
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "build/orchestrator")]
-import app
+import tests.built  # noqa: F401
 
-app.__path__.append(str(ROOT / "build/researcher/app"))  # leaf.py lives in the leaf projects
-from app.agent import pipeline
-from app.leaf import leaf_app
-from app.pipeline import CARD_PATH, ExitWhen
+from app.agent import pipeline  # isort: skip
+from app.leaf import leaf_app  # isort: skip
+from app.pipeline import CARD_PATH, ExitWhen  # isort: skip
 
 FAIL, PASS = '{"status": "fail", "feedback": "more dates"}', '{"status": "pass", "feedback": "ok"}'
 

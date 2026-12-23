@@ -52,7 +52,7 @@ test:
 
 test-image: generate
 	docker build -q -t loopgen-test build/researcher
-	docker run --rm -v $(CURDIR):/repo:ro -w /repo -e PYTHONDONTWRITEBYTECODE=1 loopgen-test python3 -m unittest tests.test_pipeline
+	docker run --rm -v $(CURDIR):/repo:ro -w /repo -e PYTHONDONTWRITEBYTECODE=1 loopgen-test python3 -m unittest tests.test_pipeline tests.test_leaf
 
 check: lint test
 	$(LOOPGEN) check

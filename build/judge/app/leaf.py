@@ -26,18 +26,21 @@ class _Recording:
     """A genai client (or part of one) that notes the Google Search queries in each streamed reply.
 
     Strands' GeminiModel drops grounding metadata from the stream, and it is the only
-    record of whether the model searched.
+    record of whether the model searched. The built-in tools are set again as objects:
+    GeminiModel sends them as dicts, and google-genai 3.x drops the empty google_search one.
     """
 
-    def __init__(self, target, searches: list[str]):
-        self._target, self._searches = target, searches
+    def __init__(self, target, searches: list[str], tools: list[types.Tool]):
+        self._target, self._searches, self._tools = target, searches, tools
 
     def __getattr__(self, name):
         value = getattr(self._target, name)
-        return _Recording(value, self._searches) if name in ("aio", "models") else value
+        return _Recording(value, self._searches, self._tools) if name in ("aio", "models") else value
 
-    async def generate_content_stream(self, **kwargs):
-        stream = await self._target.generate_content_stream(**kwargs)
+    async def generate_content_stream(self, *, config: dict, **kwargs):
+        if self._tools:
+            config = {**config, "tools": self._tools}
+        stream = await self._target.generate_content_stream(config=config, **kwargs)
 
         async def chunks():
             async for chunk in stream:
@@ -52,9 +55,19 @@ class _Recording:
 
 
 class Gemini(GeminiModel):
-    """GeminiModel on Vertex AI, with three attempts per request and the search queries kept in `searches`."""
+    """GeminiModel on Vertex AI, with three attempts per request and the search queries kept in `searches`.
 
-    def __init__(self, model_id: str, builtin_tools: list[types.Tool] | None = None):
+    `output_schema` goes to Gemini as its response schema, and the reply is the JSON text.
+    Strands' own structured_output_model sends it as a forced tool call instead, and with
+    that the judge fails research it passes with the response schema (see README).
+    """
+
+    def __init__(
+        self,
+        model_id: str,
+        builtin_tools: list[types.Tool] | None = None,
+        output_schema: type[BaseModel] | None = None,
+    ):
         self.searches: list[str] = []
         client = genai.Client(
             vertexai=True,
@@ -62,12 +75,27 @@ class Gemini(GeminiModel):
             location=os.environ.get("GOOGLE_CLOUD_LOCATION", "global"),
             http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=3)),
         )
-        extra = {"gemini_tools": builtin_tools} if builtin_tools else {}
-        super().__init__(client=_Recording(client, self.searches), model_id=model_id, **extra)
+        extra: dict = {"gemini_tools": builtin_tools} if builtin_tools else {}
+        if output_schema:
+            extra["params"] = {"response_mime_type": "application/json", "response_schema": output_schema.model_json_schema()}
+        super().__init__(client=_Recording(client, self.searches, builtin_tools or []), model_id=model_id, **extra)
 
 
 class RunRequest(BaseModel):
     prompt: str
+
+
+async def run_once(make_agent: Callable[[str], Agent], prompt: str) -> dict:
+    """One prompt through a new agent, with what the evals need to know about the reply."""
+    agent, t0 = make_agent(""), time.time()
+    result = await agent.invoke_async(prompt)
+    return {
+        "agent": agent.name,
+        "text": str(result).strip(),
+        "searches": agent.model.searches,
+        "seconds": round(time.time() - t0, 2),
+        "usage": dict(result.metrics.accumulated_usage),
+    }
 
 
 def leaf_app(make_agent: Callable[[str], Agent]) -> FastAPI:
@@ -75,8 +103,6 @@ def leaf_app(make_agent: Callable[[str], Agent]) -> FastAPI:
     url = os.environ.get("APP_URL", f"http://127.0.0.1:{os.environ.get('PORT', '8080')}").rstrip("/")
     card = make_agent("")
     skill = AgentSkill(id=card.name, name=card.name, description=card.description, tags=[card.name])
-    # Not enable_a2a_compliant_streaming: with it, a judge that writes any text before its
-    # structured output would send that text and drop the JSON verdict.
     app = A2AServer(agent_factory=make_agent, http_url=f"{url}/a2a/app", skills=[skill]).to_fastapi_app()
 
     @app.get("/health")
@@ -85,14 +111,6 @@ def leaf_app(make_agent: Callable[[str], Agent]) -> FastAPI:
 
     @app.post("/run")
     async def run(req: RunRequest):
-        agent, t0 = make_agent(""), time.time()
-        result = await agent.invoke_async(req.prompt)
-        return {
-            "agent": agent.name,
-            "text": str(result).strip(),
-            "searches": agent.model.searches,
-            "seconds": round(time.time() - t0, 2),
-            "usage": dict(result.metrics.accumulated_usage),
-        }
+        return await run_once(make_agent, req.prompt)
 
     return app

@@ -19,7 +19,7 @@ def make_agent(context_id: str) -> Agent:
     return Agent(
         name="researcher",
         description="Gathers information on a topic using Google Search.",
-        model=Gemini(MODEL, [google_search]),
+        model=Gemini(MODEL, builtin_tools=[google_search]),
         system_prompt=INSTRUCTION,
         callback_handler=None,
     )
