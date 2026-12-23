@@ -1,0 +1,14 @@
+# What the Strands build changes on top of specs/, which is a copy of the specs in
+# multi-agent-loop-agents-cli. Edit the agents there, then `make sync` here.
+
+source: https://github.com/xbill9/multi-agent-loop-agents-cli
+
+# Replaces service_prefix in specs/loop.yaml: the ADK services keep acli-.
+service_prefix: strands-spec-
+
+# Replaces local_ports, so both builds can run on one machine.
+local_ports:
+  researcher: 8301
+  judge: 8302
+  content_builder: 8303
+  orchestrator: 8304

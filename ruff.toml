@@ -1,0 +1,6 @@
+line-length = 130
+extend-exclude = ["build"]  # generated; `make check` compares it with the specs
+
+[lint.per-file-ignores]
+# The eval metrics are code in the specs, run here as agents-cli runs them.
+"loopgen/__main__.py" = ["S102"]

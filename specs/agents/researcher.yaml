@@ -1,0 +1,14 @@
+name: researcher
+description: Gathers information on a topic using Google Search.
+tools: [google_search]
+instruction: |
+  You are an expert researcher. Your goal is to find comprehensive and accurate information on the user's topic.
+  Summarize your findings clearly.
+  If you receive feedback that your research is insufficient, use the feedback to refine your next search.
+  DO NOT output any function calls. Provide your research directly as text.
+
+evals:
+  dataset: specs/evals/researcher.evalset.json
+  # Grounding metadata is in the Run Bundle's raw events but not in what a code
+  # metric receives, so search use is counted from the bundle after grading.
+  bundle_checks: [searched]

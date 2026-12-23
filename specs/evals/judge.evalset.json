@@ -1,0 +1,297 @@
+{
+  "eval_set_id": "judge",
+  "name": "judge verdicts",
+  "description": "Labeled research findings: 5 clearly insufficient or wrong (expect fail), 5 detailed and accurate (expect pass). Scored by judge_verdict_match in code.",
+  "eval_cases": [
+    {
+      "eval_id": "fail_tokyo_one_line",
+      "conversation": [
+        {
+          "invocation_id": "fail_tokyo_one_line-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Create a course about Tokyo population in 2020.\n\nresearch_findings:\nTokyo is a city."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "{\"status\": \"fail\", \"feedback\": \"\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "judge",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "fail_coffee_vague",
+      "conversation": [
+        {
+          "invocation_id": "fail_coffee_vague-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Create a course about the history of coffee.\n\nresearch_findings:\nCoffee is a drink that people like. It has caffeine. It is popular in many countries."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "{\"status\": \"fail\", \"feedback\": \"\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "judge",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "fail_photosynthesis_wrong",
+      "conversation": [
+        {
+          "invocation_id": "fail_photosynthesis_wrong-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Create a course about photosynthesis.\n\nresearch_findings:\nPlants make their food at night from moonlight. They absorb nitrogen through their leaves and release carbon dioxide as the main product. Chlorophyll is blue."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "{\"status\": \"fail\", \"feedback\": \"\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "judge",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "fail_kubernetes_vague",
+      "conversation": [
+        {
+          "invocation_id": "fail_kubernetes_vague-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Create a course about Kubernetes for beginners.\n\nresearch_findings:\nKubernetes is a tool. Many companies use it. It is about containers."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "{\"status\": \"fail\", \"feedback\": \"\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "judge",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "fail_french_revolution_thin",
+      "conversation": [
+        {
+          "invocation_id": "fail_french_revolution_thin-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Create a course about the French Revolution.\n\nresearch_findings:\nIt happened in France at some point. There was a king and people were unhappy."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "{\"status\": \"fail\", \"feedback\": \"\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "judge",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "pass_coffee",
+      "conversation": [
+        {
+          "invocation_id": "pass_coffee-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Create a course about the history of coffee.\n\nresearch_findings:\nCoffee: origins and spread\n- Coffee comes from the roasted seeds of Coffea plants; the two main commercial species are Coffea arabica and Coffea canephora (robusta). Arabica is about 60% of world production.\n- Legend credits an Ethiopian goat herder, Kaldi, with discovering coffee's effect; the earliest credible evidence of coffee drinking is from Sufi monasteries in Yemen in the mid-15th century.\n- By the 16th century coffee houses (qahveh khaneh) were common in Mecca, Cairo and Istanbul; the port of Mocha in Yemen was the main export hub.\n- Coffee reached Venice around 1615; London's first coffee house opened in 1652, and Lloyd's of London began in Edward Lloyd's coffee house around 1688.\n- The Dutch grew coffee in Java from the 1690s; a plant given to Louis XIV in 1714 led to plantations in Martinique, and coffee spread to Brazil in 1727.\n- Brazil has been the largest producer since the 1840s and grows roughly a third of the world's coffee today; Vietnam is second, mostly robusta.\n- Processing: cherries are picked, the seeds are removed by the washed (wet) or natural (dry) process, dried, hulled, then roasted, which drives the Maillard reactions that create coffee's flavour.\n- Instant coffee was commercialized in the early 20th century (Nescafé launched in 1938); espresso machines developed in Italy, with Achille Gaggia's lever machine in 1947 producing crema.\n- Colonial plantations in the Caribbean, Brazil and the Dutch East Indies relied on enslaved and forced labour; Brazil was the last country in the Americas to abolish slavery, in 1888.\n- Coffee leaf rust (Hemileia vastatrix) destroyed Ceylon's coffee industry from the 1870s, and Ceylon turned to tea.\n- The 'three waves' describe the 20th century: mass-market canned and instant coffee, then specialty chains such as Starbucks (founded 1971), then single-origin, direct-trade and light-roast specialty coffee.\nSources: National Coffee Association history page; Britannica 'coffee'; International Coffee Organization production statistics."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "{\"status\": \"pass\", \"feedback\": \"\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "judge",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "pass_photosynthesis",
+      "conversation": [
+        {
+          "invocation_id": "pass_photosynthesis-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Create a course about photosynthesis.\n\nresearch_findings:\nPhotosynthesis\n- Photosynthesis converts light energy into chemical energy. Overall equation: 6 CO2 + 6 H2O + light -> C6H12O6 + 6 O2.\n- It takes place in chloroplasts. Chlorophyll a and b absorb mostly red and blue light and reflect green.\n- Stage 1, light-dependent reactions, in the thylakoid membranes: photosystem II splits water (photolysis), releasing O2; electrons pass along the electron transport chain to photosystem I; the proton gradient drives ATP synthase to make ATP, and NADP+ is reduced to NADPH.\n- Stage 2, the Calvin cycle (light-independent reactions), in the stroma: the enzyme RuBisCO fixes CO2 to ribulose-1,5-bisphosphate; ATP and NADPH reduce the products to glyceraldehyde-3-phosphate (G3P), which is used to build glucose and to regenerate RuBP. Fixing one CO2 uses 3 ATP and 2 NADPH.\n- C4 plants (maize, sugarcane) and CAM plants (cacti, pineapple) have adaptations that limit photorespiration in hot, dry conditions.\n- Rate depends on light intensity, CO2 concentration and temperature; the limiting factor is whichever is in shortest supply.\n- Photosynthesis produces nearly all of the oxygen in the atmosphere and is the base of most food chains.\nSources: Khan Academy 'Photosynthesis'; Britannica 'photosynthesis'; OpenStax Biology 2e, chapter 8."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "{\"status\": \"pass\", \"feedback\": \"\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "judge",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "pass_tcp_handshake",
+      "conversation": [
+        {
+          "invocation_id": "pass_tcp_handshake-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Create a course about the TCP three-way handshake.\n\nresearch_findings:\nThe TCP three-way handshake\n- TCP (Transmission Control Protocol, RFC 793, updated by RFC 9293 in 2022) provides reliable, ordered byte streams over IP.\n- A connection opens with a three-way handshake: the client sends SYN with its initial sequence number (ISN); the server replies SYN-ACK with its own ISN and acknowledges the client's ISN+1; the client sends ACK acknowledging the server's ISN+1.\n- ISNs are chosen unpredictably to protect against spoofing and against confusion with old segments.\n- Connection states include LISTEN, SYN-SENT, SYN-RECEIVED and ESTABLISHED.\n- Closing uses FIN and ACK from each side (a four-way exchange), and the side that closes first waits in TIME-WAIT for 2 x MSL so late segments expire.\n- SYN floods exhaust server state with half-open connections; SYN cookies (Bernstein, 1996) let a server avoid storing state until the final ACK.\n- TCP Fast Open (RFC 7413) lets a repeat client send data in the SYN, saving a round trip.\nSources: RFC 9293; Cloudflare Learning Center 'What is a SYN flood'; Stevens, TCP/IP Illustrated Vol. 1."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "{\"status\": \"pass\", \"feedback\": \"\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "judge",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "pass_water_cycle",
+      "conversation": [
+        {
+          "invocation_id": "pass_water_cycle-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Create a course about the water cycle.\n\nresearch_findings:\nThe water cycle\n- The water cycle (hydrologic cycle) is the continuous movement of water between oceans, atmosphere and land, driven by solar energy and gravity.\n- Evaporation: about 86% of global evaporation comes from the oceans. Transpiration from plants adds water vapour; together they are called evapotranspiration.\n- Condensation: rising air cools, and vapour condenses on aerosols (condensation nuclei) into cloud droplets.\n- Precipitation: rain, snow, sleet and hail return water to the surface; about 78% of precipitation falls over the oceans.\n- Collection and runoff: water flows over land into rivers and lakes, infiltrates soil and recharges groundwater aquifers.\n- Storage: about 97% of Earth's water is saline ocean water; of the freshwater, about 69% is locked in glaciers and ice caps and about 30% is groundwater.\n- Residence times vary from about 9 days in the atmosphere to thousands of years in deep groundwater and ice sheets.\n- Climate change intensifies the cycle: a warmer atmosphere holds about 7% more water vapour per degree Celsius (Clausius-Clapeyron relation).\nSources: USGS Water Science School 'The Water Cycle'; NASA Earth Observatory; IPCC AR6 WG1 chapter 8."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "{\"status\": \"pass\", \"feedback\": \"\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "judge",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "pass_roman_aqueducts",
+      "conversation": [
+        {
+          "invocation_id": "pass_roman_aqueducts-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Create a course about Roman aqueducts.\n\nresearch_findings:\nRoman aqueducts\n- Rome's first aqueduct, the Aqua Appia, was built in 312 BC under the censor Appius Claudius Caecus; by the 3rd century AD the city had 11 aqueducts.\n- Aqueducts moved water by gravity alone, on a gentle continuous gradient; the Pont du Gard section of the Nîmes aqueduct drops about 2.5 cm per 100 m on average.\n- Most of the channel ran underground; the famous arcades carried water across valleys. The Aqua Marcia (144 BC) was about 91 km long.\n- Water ran into settling tanks and a castellum divisorum that distributed it to public fountains, baths and some private houses.\n- Engineers used the groma, chorobates and dioptra for surveying, and concrete (opus caementicium) lined with waterproof mortar (opus signinum).\n- Frontinus, water commissioner from AD 97, wrote De aquaeductu, the main written source on how the system was run and on illegal tapping.\n- Roman aqueducts were built across the empire, including Segovia (Spain) and Pont du Gard (France); the Aqua Virgo (19 BC) still feeds the Trevi Fountain.\nSources: Britannica 'aqueduct'; Frontinus, De aquaeductu; UNESCO World Heritage listing for Pont du Gard."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "{\"status\": \"pass\", \"feedback\": \"\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "judge",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    }
+  ]
+}

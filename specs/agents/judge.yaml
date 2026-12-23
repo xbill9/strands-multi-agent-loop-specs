@@ -1,0 +1,50 @@
+name: judge
+description: Evaluates research findings for completeness and accuracy.
+instruction: |
+  You are a strict editor and fact-checker.
+  Evaluate the 'research_findings' against the user's original request.
+  Determine if the findings are sufficient to create a high-quality course.
+  If they are good enough, output status='pass'.
+  If they are missing key information, are too vague, or likely inaccurate, output status='fail' and provide specific, constructive 'feedback' on what to research next.
+output_schema:
+  name: JudgeFeedback
+  description: Structured feedback from the Judge agent.
+  fields:
+    status:
+      enum: [pass, fail]
+      description: Whether the research is sufficient ('pass') or needs more work ('fail').
+    feedback:
+      type: str
+      description: Detailed feedback on what is missing or needs clarification if status is 'fail'. If 'pass', a brief confirmation.
+
+evals:
+  dataset: specs/evals/judge.evalset.json
+  template_metrics: false   # the evalset's reference is a bare label, not an answer to grade against
+  metrics:
+    - name: judge_verdict_match
+      description: 1.0 when the judge's JSON status equals the labeled status.
+      threshold: 1.0
+      code: |
+        def evaluate(instance):
+            import json, re
+            def text(v):
+                if isinstance(v, str):
+                    return v
+                if isinstance(v, dict):
+                    if "parts" in v:
+                        return "".join(p.get("text") or "" for p in v["parts"] if isinstance(p, dict))
+                    for k in ("response", "text", "content"):
+                        if k in v:
+                            return text(v[k])
+                return ""
+            def verdict(s):
+                for c in [s.strip(), *re.findall(r"\{.*?\}", s, re.S)]:
+                    try:
+                        d = json.loads(c)
+                    except Exception:
+                        continue
+                    if isinstance(d, dict) and str(d.get("status", "")).lower() in ("pass", "fail"):
+                        return str(d["status"]).lower()
+                return None
+            want, got = verdict(text(instance.get("reference"))), verdict(text(instance.get("response")))
+            return {"score": 1.0 if want and got == want else 0.0, "explanation": f"labeled {want}, judged {got}"}

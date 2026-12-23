@@ -1,0 +1,13 @@
+{
+  "source": "https://github.com/xbill9/multi-agent-loop-agents-cli",
+  "commit": "1abae77e2bada365f3e3cb522cd9e44ceffbe926",
+  "sha256": {
+    "agents/content_builder.yaml": "35fedb3460dd995b5cad4e15fef3b62118a1c010135ab4b9263124bf14fdf6bc",
+    "agents/judge.yaml": "255e6ee119d9f07da0d7f91f7f6aa8932988b459cfda9870a4b178fcbab7456e",
+    "agents/researcher.yaml": "3d5b6847b4d25fbce50513309110bee4876f83d2c8c6df6021fc9b5288efa939",
+    "evals/content_builder.evalset.json": "57ab9f20e5da0462c7d44344a4769ee2d2976582b577c18dddced01de5792b4c",
+    "evals/judge.evalset.json": "3271fa117cbf1e29d9a6a5948e4aafaca82ea0f2b618929464f3a85f64df3995",
+    "evals/researcher.evalset.json": "77ddbd32e5e1bce1f792de2287253a0409b4d98948c0264e0c56ee3599dd8d0e",
+    "loop.yaml": "2a3ba329dbbf7981000e2b047921100e295de574af8fcb5649023b680e38d8b4"
+  }
+}

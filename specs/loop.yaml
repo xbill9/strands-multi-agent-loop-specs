@@ -1,0 +1,58 @@
+# The course-creator loop, declared. `make plan` shows what would change,
+# `make apply` generates every agent with agents-cli and deploys what changed.
+
+name: course-creator
+project: aisprint-491218
+region: us-central1
+service_prefix: acli-          # Cloud Run service = prefix + agent name, '_' -> '-'
+model: gemini-3-flash-preview  # default for agents that do not set their own
+
+agents_cli: "google-agents-cli==2.0.0a2"
+# agent-identity is the 2.0 default. In aisprint-491218 the project IAM API
+# rejects the Agent Identity member ("principal://agents.global.project-...":
+# "of an unknown type"), and deploy grants it roles before it deploys, so every
+# service runs as a service account (the default compute one).
+cloud_run_identity: service-account
+template: adk_python
+
+# agents-cli deploy flags, for every service. Sessions are in memory (the
+# template default), so a session lives on the instance that created it: one
+# instance per service keeps a session and the requests that use it together.
+deploy:
+  max_instances: 1
+  concurrency: 16
+  timeout: 900
+
+# Leaf agents: one Cloud Run service each, served over A2A.
+agents:
+  - specs/agents/researcher.yaml
+  - specs/agents/judge.yaml
+  - specs/agents/content_builder.yaml
+
+# The orchestrator is generated from this block. It calls each leaf over A2A.
+orchestrator:
+  name: orchestrator
+  description: Researches a topic until the judge passes it, then builds a course.
+  pipeline:
+    name: course_creation_pipeline
+    steps:
+      - loop:
+          name: research_loop
+          max_iterations: 3
+          steps:
+            - agent: researcher
+              save_to: research_findings
+            - agent: judge
+              save_to: judge_feedback
+          exit_when:
+            state: judge_feedback
+            field: status
+            equals: pass
+      - agent: content_builder
+
+# Local ports for `make up` (A2A on each).
+local_ports:
+  researcher: 8001
+  judge: 8002
+  content_builder: 8003
+  orchestrator: 8004

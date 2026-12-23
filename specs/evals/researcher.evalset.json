@@ -1,0 +1,91 @@
+{
+  "eval_set_id": "researcher",
+  "name": "researcher topics",
+  "description": "Research requests. Search use is read from grounding metadata (researcher_searched); relevance and specificity by rubric.",
+  "eval_cases": [
+    {
+      "eval_id": "tokyo_population_2020",
+      "conversation": [
+        {
+          "invocation_id": "tokyo_population_2020-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Find the population of Tokyo in 2020."
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "researcher",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "history_of_coffee",
+      "conversation": [
+        {
+          "invocation_id": "history_of_coffee-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Research the history of coffee for a short course."
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "researcher",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "photosynthesis_stages",
+      "conversation": [
+        {
+          "invocation_id": "photosynthesis_stages-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Research the main stages of photosynthesis for a beginner course."
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "researcher",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "a2a_protocol",
+      "conversation": [
+        {
+          "invocation_id": "a2a_protocol-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Research how Google's Agent2Agent (A2A) protocol lets AI agents talk to each other."
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "researcher",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    }
+  ]
+}
