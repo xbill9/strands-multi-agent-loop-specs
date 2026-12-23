@@ -60,7 +60,7 @@ def ask(project, *replies):
 class LeafTest(unittest.TestCase):
     def test_grounded_reply_is_one_call_and_plain_text(self):
         reply, requests = ask("researcher", GROUNDED)
-        self.assertEqual(reply["text"], "Tokyo had 14 million people.")
+        self.assertEqual(reply["text"], "Tokyo had 14 million people.\n\nSources:\n- https://example.org")
         self.assertEqual(reply["searches"], ["tokyo population"])
         self.assertEqual(len(requests), 1)
         self.assertEqual(requests[0]["toolConfig"]["tools"], [{"systemTool": {"name": "nova_grounding"}}])

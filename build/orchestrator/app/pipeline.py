@@ -11,12 +11,16 @@ from __future__ import annotations
 import json
 import logging
 import time
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import suppress
 from dataclasses import dataclass
 
+import boto3
 import httpx
 from a2a.client import ClientConfig
+from botocore.auth import SigV4Auth
+from botocore.awsrequest import AWSRequest
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -178,6 +182,36 @@ def reply_text(node_result) -> str:
 # --------------------------------------------------------------------------- remote agents
 
 
+SESSION_HEADER = "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id"
+
+
+class SigV4(httpx.Auth):
+    """Signs each request to AgentCore with this process's AWS identity."""
+
+    requires_request_body = True
+
+    def __init__(self, region: str):
+        self.region, self.session = region, boto3.Session()
+
+    def auth_flow(self, request: httpx.Request):
+        # Only headers that httpx sends exactly as they are signed.
+        signed = {k: v for k, v in request.headers.items() if k.lower() in ("host", "content-type", SESSION_HEADER.lower())}
+        aws = AWSRequest(method=request.method, url=str(request.url), data=request.content, headers=signed)
+        SigV4Auth(self.session.get_credentials().get_frozen_credentials(), "bedrock-agentcore", self.region).add_auth(aws)
+        for name in ("Authorization", "X-Amz-Date", "X-Amz-Security-Token"):
+            if name in aws.headers:
+                request.headers[name] = aws.headers[name]
+        yield request
+
+
+def http_client(url: str, timeout: float) -> httpx.AsyncClient:
+    """Signed, and in a runtime session of its own, when `url` is on AgentCore."""
+    host = httpx.URL(url).host.split(".")
+    if host[0] != "bedrock-agentcore" or host[-2:] != ["amazonaws", "com"]:
+        return httpx.AsyncClient(follow_redirects=True, timeout=timeout)
+    return httpx.AsyncClient(auth=SigV4(host[1]), headers={SESSION_HEADER: str(uuid.uuid4())}, timeout=timeout)
+
+
 class RemoteAgent(A2AAgent):
     """A leaf agent over A2A, for one pipeline run.
 
@@ -187,7 +221,7 @@ class RemoteAgent(A2AAgent):
     """
 
     def __init__(self, name: str, card_url: str, timeout: float = 600.0):
-        self.http = httpx.AsyncClient(follow_redirects=True, timeout=timeout)
+        self.http = http_client(card_url, timeout)
         self.previous: str | None = None
         super().__init__(
             endpoint=card_url.removesuffix(CARD_PATH),
@@ -218,10 +252,12 @@ class RunRequest(BaseModel):
 def pipeline_app(pipeline: Pipeline) -> FastAPI:
     app = FastAPI(title=pipeline.name, description=pipeline.description)
 
+    @app.get("/ping")  # /ping and /invocations are the paths AgentCore calls
     @app.get("/health")
     def health():
         return {"status": "ok", "agent": pipeline.name}
 
+    @app.post("/invocations")
     @app.post("/run")
     async def run(req: RunRequest):
         async def lines():

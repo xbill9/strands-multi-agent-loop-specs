@@ -1,13 +1,14 @@
 # The multi-agent-loop course creator on Strands Agents, generated from the YAML specs of
-# multi-agent-loop-agents-cli, on Amazon Bedrock: specs/ -> build/.
+# multi-agent-loop-agents-cli, on Amazon Bedrock: specs/ -> build/ -> AgentCore Runtime.
 
 TRIALS ?= 1
+TARGET ?= local
 FROM ?=
 PROMPT ?= Create a course about the history of coffee.
 
 LOOPGEN := python3 -m loopgen
 
-.PHONY: all help sync lock install lint test test-image check plan diff generate up up-docker ask eval clean
+.PHONY: all help sync lock install lint test test-image check plan diff generate up up-docker ask eval apply destroy clean
 
 all: help
 
@@ -18,8 +19,10 @@ help:
 	@echo "make generate    specs/ -> build/"
 	@echo "make up-docker   run the four agents on 8301-8304 in their containers"
 	@echo "make up          the same with python3"
-	@echo "make ask         one prompt through the orchestrator (PROMPT=...)"
+	@echo "make ask         one prompt through the orchestrator (TARGET=local|aws, PROMPT=...)"
 	@echo "make eval        the specs' eval cases on each leaf (TRIALS=n)"
+	@echo "make apply       generate, deploy what changed to Bedrock AgentCore (IAM callers only)"
+	@echo "make destroy     delete the runtimes, the role and the bucket that apply made"
 	@echo "make install     what loopgen, make up and the tests need, into python3"
 	@echo "make lock        resolve loopgen/template/requirements.txt again (needs uv)"
 	@echo "make lint        ruff"
@@ -49,7 +52,7 @@ test:
 
 test-image: generate
 	docker build -q -t loopgen-test build/researcher
-	docker run --rm -v $(CURDIR):/repo:ro -w /repo -e PYTHONDONTWRITEBYTECODE=1 loopgen-test python3 -m unittest tests.test_pipeline tests.test_leaf
+	docker run --rm -v $(CURDIR):/repo:ro -w /repo -e PYTHONDONTWRITEBYTECODE=1 loopgen-test python3 -m unittest tests.test_pipeline tests.test_leaf tests.test_aws
 
 check: lint test
 	$(LOOPGEN) check
@@ -70,10 +73,16 @@ up-docker:
 	$(LOOPGEN) up --docker
 
 ask:
-	$(LOOPGEN) ask "$(PROMPT)"
+	$(LOOPGEN) ask --target $(TARGET) "$(PROMPT)"
 
 eval:
 	$(LOOPGEN) eval --trials $(TRIALS)
+
+apply:
+	$(LOOPGEN) apply
+
+destroy:
+	$(LOOPGEN) destroy
 
 clean:
 	rm -rf .loopgen .ruff_cache

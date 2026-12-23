@@ -5,7 +5,9 @@ python3 -m loopgen plan       what generate would change
 python3 -m loopgen generate   specs -> build/
 python3 -m loopgen check      exit 1 if specs/ was edited here or build/ is stale
 python3 -m loopgen up         run every agent locally (python3, or --docker)
-python3 -m loopgen ask "..."  one prompt through the orchestrator
+python3 -m loopgen apply      generate, then deploy what changed to Bedrock AgentCore
+python3 -m loopgen destroy    delete what apply made in AWS
+python3 -m loopgen ask "..."  one prompt through the orchestrator, local or deployed
 python3 -m loopgen eval       the specs' eval cases against each leaf
 """
 
@@ -29,7 +31,7 @@ from pathlib import Path
 
 import yaml
 
-from loopgen import render
+from loopgen import aws, render
 
 ROOT = Path(__file__).resolve().parent.parent
 SPECS = ROOT / "specs"
@@ -173,6 +175,21 @@ def cmd_plan(args) -> int:
     return 0
 
 
+# --------------------------------------------------------------------------- AWS
+
+
+def cmd_apply(args) -> int:
+    loop = load_specs()
+    cmd_generate(args)
+    aws.AgentCore(loop).apply(BUILD, {n: project_dir(n) for n in names(loop)}, WORK / "aws")
+    return 0
+
+
+def cmd_destroy(args) -> int:
+    aws.AgentCore(load_specs()).destroy()
+    return 0
+
+
 # --------------------------------------------------------------------------- local
 
 
@@ -230,27 +247,43 @@ def post(url: str, body: dict):
     return urllib.request.urlopen(urllib.request.Request(url, json.dumps(body).encode(), headers), timeout=900)
 
 
+def run_lines(loop: dict, prompt: str, target: str):
+    if target == "aws":
+        yield from aws.AgentCore(loop).lines(prompt)
+        return
+    with post(endpoint(loop, loop["orchestrator"]["name"]), {"prompt": prompt}) as r:
+        yield from r
+
+
+def cited(events: list[dict]) -> list[str]:
+    """The pages the turns cite, each once: the links leaf.py puts under "Sources:"."""
+    tails = [e["text"].rpartition("\nSources:\n") for e in events if e["type"] == "turn"]
+    return list(dict.fromkeys(x[2:] for _, found, t in tails if found for x in t.splitlines() if x.startswith("- http")))
+
+
 def cmd_ask(args) -> int:
     """One prompt through the orchestrator; print each turn as it finishes, then the course."""
     loop = load_specs()
     events = []
-    with post(endpoint(loop, loop["orchestrator"]["name"]), {"prompt": args.prompt}) as r:
-        for line in r:
-            ev = json.loads(line)
-            events.append(ev)
-            if ev["type"] == "turn":
-                text = ev["text"][: args.width].replace("\n", " ")
-                print(f"[{ev['agent']} round {ev['round']}, {ev['seconds']} s] {text}", flush=True)
+    for line in run_lines(loop, args.prompt, args.target):
+        if not line.strip():
+            continue
+        ev = json.loads(line)
+        events.append(ev)
+        if ev["type"] == "turn":
+            text = ev["text"][: args.width].replace("\n", " ")
+            print(f"[{ev['agent']} round {ev['round']}, {ev['seconds']} s] {text}", flush=True)
     last = events[-1] if events else {"type": "error", "error": "no reply"}
     if args.save:
         Path(args.save).parent.mkdir(parents=True, exist_ok=True)
-        doc = {"prompt": args.prompt, "events": events}
+        doc = {"target": args.target, "prompt": args.prompt, "events": events}
         Path(args.save).write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     if last["type"] != "result":
         print(f"FAILED: {last.get('error', last)}")
         return 1
     if args.full:
         print("\n" + last["text"])
+    print("\nSources:", *(cited(events) or ["none"]), sep="\n  ")
     print(f"\n{last['seconds']} s, loops {last['loops']}, last reply from {last['agent']}: {len(last['text'])} chars")
     return 0
 
@@ -351,8 +384,11 @@ def main() -> int:
     sub.add_parser("check")
     p = sub.add_parser("up")
     p.add_argument("--docker", action="store_true", help="build and run the images the deploy uses")
+    sub.add_parser("apply")
+    sub.add_parser("destroy")
     p = sub.add_parser("ask")
     p.add_argument("prompt")
+    p.add_argument("--target", choices=["local", "aws"], default="local")
     p.add_argument("--width", type=int, default=140)
     p.add_argument("--full", action="store_true", help="print the whole course")
     p.add_argument("--save", help="write the events to this JSON file")

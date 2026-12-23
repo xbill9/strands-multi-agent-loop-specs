@@ -27,11 +27,11 @@
     },
     "content_builder": {
       "trials": 20,
-      "passed": 19,
+      "passed": 17,
       "errors": 0,
       "metrics": {
         "course_structure_ok": {
-          "passed": 19,
+          "passed": 17,
           "of": 20
         }
       },

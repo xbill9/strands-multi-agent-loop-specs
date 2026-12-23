@@ -40,23 +40,27 @@ class Bedrock(BedrockModel):
         )
 
     async def stream(self, *args, **kwargs):
-        """The model's events; with built-in tools, only its text, as one block.
+        """The model's events; with built-in tools, only its text and its sources, as one block.
 
         Bedrock streams a built-in tool's call and result as tool blocks. Strands would take
         the call for one of the agent's own tools, fail to find it, and call the model again.
+        The cited pages go at the end of the text: AWS requires that they stay with the output.
         """
         events = super().stream(*args, **kwargs)
         if not self._builtin:
             async for event in events:
                 yield event
             return
-        query, opened = "", False
+        query, opened, sources = "", False, []
         async for event in events:
             if "contentBlockStart" in event:
                 query = ""
             elif "contentBlockDelta" in event:
                 delta = event["contentBlockDelta"]["delta"]
                 query += (delta.get("toolUse") or {}).get("input", "")
+                web = ((delta.get("citation") or {}).get("location") or {}).get("web") or {}
+                if web.get("url") and web["url"] not in sources:
+                    sources.append(web["url"])
                 if "text" in delta:
                     if not opened:
                         yield {"contentBlockStart": {"start": {}}}
@@ -69,6 +73,9 @@ class Bedrock(BedrockModel):
                 query = ""
             else:
                 if "messageStop" in event and opened:
+                    if sources:
+                        text = "\n\nSources:\n" + "\n".join(f"- {u}" for u in sources)
+                        yield {"contentBlockDelta": {"delta": {"text": text}}}
                     yield {"contentBlockStop": {}}
                 yield event
 
@@ -91,12 +98,18 @@ async def run_once(make_agent: Callable[[str], Agent], prompt: str) -> dict:
 
 
 def leaf_app(make_agent: Callable[[str], Agent]) -> FastAPI:
-    """The agent over A2A at /a2a/app (a new Agent per A2A context), and at /run for evals."""
+    """The agent over A2A (a new Agent per A2A context), and at /run for evals.
+
+    A2A is served at /a2a/app, or at / when A2A_URL gives a public address that a gateway maps to /.
+    """
     url = os.environ.get("APP_URL", f"http://127.0.0.1:{os.environ.get('PORT', '8080')}").rstrip("/")
     card = make_agent("")
     skill = AgentSkill(id=card.name, name=card.name, description=card.description, tags=[card.name])
-    app = A2AServer(agent_factory=make_agent, http_url=f"{url}/a2a/app", skills=[skill]).to_fastapi_app()
+    public = os.environ.get("A2A_URL")
+    server = A2AServer(agent_factory=make_agent, http_url=public or f"{url}/a2a/app", skills=[skill], serve_at_root=bool(public))
+    app = server.to_fastapi_app()
 
+    @app.get("/ping")
     @app.get("/health")
     def health():
         return {"status": "ok", "agent": card.name}

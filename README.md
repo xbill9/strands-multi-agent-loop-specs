@@ -9,6 +9,9 @@ loopgen/template/      the shared runtime: A2A server, Bedrock model, the pipeli
         │  make generate
         ▼
 build/<agent>/         four small projects: app/agent.py from the spec, the runtime, a Dockerfile
+        │  make apply
+        ▼
+Amazon Bedrock AgentCore Runtime: strands_spec_researcher, _judge, _content_builder, _orchestrator
 ```
 
 The specs name Google's model and search tool. `strands.yaml` maps them, so the YAML stays the same for every framework:
@@ -22,18 +25,27 @@ A model or tool with no entry there is an error.
 
 ## Results, 2026-12-23
 
-The four containers on one machine, Nova 2 Lite in us-east-1, Strands 1.71.0, five trials per eval case (`results/20261223T203144Z-local/`):
+Nova 2 Lite in us-east-1, Strands 1.71.0. Evals: the four containers on one machine, five trials per case (`results/20261223T220445Z-local/`).
 
 | Agent | Metric | Passed |
 | --- | --- | --- |
 | researcher | searched the web | 20 of 20 |
 | judge | gave the labeled verdict | 50 of 50 |
-| content builder | course structure ok | 19 of 20 |
+| content builder | course structure ok | 17 of 20 |
 
-- ⚠️ The one miss is a coffee course with two `##` sections where the metric asks for three.
-- 🟢 Four full runs (coffee, Tokyo 2020, curling, A2A agent cards) passed the judge in round one and wrote a course, in 14.2 to 18.5 s (`results/ask-local-*.json`).
+- ⚠️ The three misses are coffee courses with one or two `##` sections where the metric asks for three.
+
+Full runs, four topics each (coffee, Tokyo 2020, curling, A2A agent cards):
+
+| Where | Passed the judge in round one | Seconds |
+| --- | --- | --- |
+| local containers (`results/ask-local-*.json`) | 4 of 4 | 11.4 to 21.4 |
+| AgentCore Runtime (`results/ask-aws-*.json`) | 4 of 4 | 30.0 to 37.0 |
+
+- 🟢 On AgentCore, calls without a SigV4 signature are refused with 403.
+- ⚠️ The AgentCore runs were the first calls after the deployment.
 - ⚠️ A failed round has been exercised in the offline tests only, not on Bedrock.
-- ⚠️ This build runs locally. It has no AWS deployment yet.
+- ⚠️ `make destroy` has not been run.
 
 ## What a spec turns into
 
@@ -57,7 +69,7 @@ When `max_iterations` is used up without a pass, the content builder still runs,
 
 ### Web grounding under Strands
 
-Bedrock runs `nova_grounding` inside the model call and streams the search as a tool block. Strands 1.70.0 takes that block for one of the agent's own tools, answers `Unknown tool: nova_grounding`, and calls the model again, which Bedrock rejects with a `ValidationException`. The `Bedrock` class in `loopgen/template/leaf.py` passes on the text, keeps the search queries for the evals, and drops the tool and citation blocks.
+Bedrock runs `nova_grounding` inside the model call and streams the search as a tool block. Strands 1.70.0 takes that block for one of the agent's own tools, answers `Unknown tool: nova_grounding`, and calls the model again, which Bedrock rejects with a `ValidationException`. The `Bedrock` class in `loopgen/template/leaf.py` passes on the text, keeps the search queries for the evals, and drops the tool blocks. The cited pages go at the end of the reply under `Sources:`, and `make ask` prints them after the course: AWS requires citations to be kept and shown to end users.
 
 ### Differences from the ADK build
 
@@ -74,7 +86,13 @@ You need Docker or `python3` with Strands, and AWS credentials (`aws login`) wit
 make up-docker      # the four agents on 127.0.0.1:8301-8304
 make ask            # "Create a course about the history of coffee."
 make eval TRIALS=5  # 18 eval cases, five times each
+
+make apply          # four runtimes on AgentCore
+make ask TARGET=aws
+make destroy        # deletes the runtimes, the role and the bucket
 ```
+
+`make apply` makes one S3 bucket for the code zip, one IAM role and four runtimes, and updates only what changed. The leaves are A2A runtimes and the orchestrator an HTTP runtime; the orchestrator signs its A2A calls with its role. The role may call the model, web grounding and these runtimes, write logs and read the zip. A new runtime took about eight minutes to become ready.
 
 `make up-docker` mounts `~/.aws` in the containers. `make up` runs the agents with `python3` instead. Released Strands needs `a2a-sdk<0.4`, so on a machine with a newer one use `make up-docker`.
 
@@ -82,12 +100,12 @@ To change an agent, edit its YAML in multi-agent-loop-agents-cli and push, then 
 
 ## Tests
 
-`make test` needs no credentials. It renders every spec, runs each generated leaf through Strands' Bedrock model with the API faked, and runs the generated pipeline over real A2A servers on 127.0.0.1 with a scripted model: pass on round one, fail then pass, three failed rounds, and a leaf that crashes. `make test-image` runs the pipeline and leaf tests inside the image on its pinned packages.
+`make test` needs no credentials. It renders every spec, runs each generated leaf through Strands' Bedrock model with the API faked, and runs the generated pipeline over real A2A servers on 127.0.0.1 with a scripted model: pass on round one, fail then pass, three failed rounds, and a leaf that crashes. It also checks that only AgentCore calls are signed. `make test-image` runs the pipeline, leaf and signing tests inside the image on its pinned packages.
 
 ## Related
 
 - [multi-agent-loop-agents-cli](https://github.com/xbill9/multi-agent-loop-agents-cli): the specs, and the ADK build
-- [maf-multi-agent-loop-specs](https://github.com/xbill9/maf-multi-agent-loop-specs): the same specs on Microsoft Agent Framework
+- [maf-multi-agent-loop-specs](https://github.com/xbill9/maf-multi-agent-loop-specs): the same specs on Microsoft Agent Framework and Azure
 - [strands-multi-agent-loop-bedrock](https://github.com/xbill9/strands-multi-agent-loop-bedrock): the hand-written Strands loop on Amazon Nova 2 Lite and AgentCore
 
 Agent instructions follow GoogleCloudPlatform/devrel-demos (Apache 2.0) by way of multi-agent-loop.
