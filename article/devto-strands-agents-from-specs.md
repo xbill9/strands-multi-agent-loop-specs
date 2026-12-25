@@ -1,5 +1,5 @@
 ---
-title: "Strands Agents From Specs: The Same YAML, Now a Four-Agent Loop on Bedrock AgentCore"
+title: "Building Cross-Platform Agents From YAML: A Four-Agent Strands Loop on Bedrock AgentCore"
 published: false
 description: "The YAML specs behind a four-agent ADK loop generate a Strands Agents build for Amazon Bedrock AgentCore Runtime. A 19-line file maps the model and the search tool to Amazon Nova 2 Lite and web grounding, and the specs stay unchanged."
 tags: aws, strands, agents, a2a
