@@ -1,1 +1,6 @@
+devto-aws = https://dev.to/aws-builders/building-cross-platform-agents-from-yaml-a-four-agent-strands-loop-on-bedrock-agentcore-3b06
+medium = PENDING
+builder = PENDING
+substack = PENDING
 repo = https://github.com/xbill9/strands-multi-agent-loop-specs
+linkedin-article = PENDING
