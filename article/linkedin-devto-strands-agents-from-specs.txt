@@ -1,0 +1,16 @@
+Building Cross-Platform Agents From YAML: A Four-Agent Strands Loop on Bedrock AgentCore
+
+The YAML specs behind a four-agent ADK loop generate a Strands Agents build for Amazon Bedrock AgentCore Runtime. A 19-line file maps the model and the search tool to Amazon Nova 2 Lite and web grounding, and the specs stay unchanged.
+
+What is in it:
+
+- 🟢 158 lines of specs unchanged, plus 19 lines of mapping, generate four Strands projects
+- 🟢 Four AgentCore runtimes from one code zip in 8 minutes 49 seconds, with no container
+- 🟢 15 of 15 runs on AgentCore wrote a course, a median of 23.6 s on ordinary topics
+- 🟢 Unsigned calls get a 403
+
+dev.to (AWS Community Builders): https://dev.to/aws-builders/building-cross-platform-agents-from-yaml-a-four-agent-strands-loop-on-bedrock-agentcore-3b06
+AWS Builder Center: https://builder.aws.com/content/3NynJMCgVhsiPFUY5XvrZqusXOw/building-cross-platform-agents-from-yaml-a-four-agent-strands-loop-on-bedrock-agentcore
+Medium: https://xbill999.medium.com/building-cross-platform-agents-from-yaml-a-four-agent-strands-loop-on-bedrock-agentcore-0e8de30b3c77
+Substack: https://xbill9.substack.com/p/building-cross-platform-agents-from
+GitHub: https://github.com/xbill9/strands-multi-agent-loop-specs
