@@ -1,0 +1,25 @@
+Python 3.14.7
+a2a-sdk                                    1.4.0
+boto3                                      1.44.16
+strands-agents                             1.66.0+pr3923
+deployed:
+a2a-sdk==0.3.26
+boto3==1.45.8
+strands-agents==1.71.0
+  58 specs/loop.yaml
+  36 specs/agents/content_builder.yaml
+  50 specs/agents/judge.yaml
+  14 specs/agents/researcher.yaml
+  19 strands.yaml
+ 177 total
+  266 loopgen/aws.py
+    0 loopgen/__init__.py
+  404 loopgen/__main__.py
+  162 loopgen/render.py
+    6 loopgen/template/leaf_main.py
+  140 loopgen/template/leaf.py
+    6 loopgen/template/orchestrator_main.py
+  274 loopgen/template/pipeline.py
+ 1258 total
+Ran 21 tests in 0.787s
+OK

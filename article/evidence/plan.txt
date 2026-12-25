@@ -1,0 +1,13 @@
+  ~orchestrator/app/agent.py
+--- build/orchestrator/app/agent.py
++++ specs/orchestrator/app/agent.py
+@@ -7,7 +7,7 @@
+ research_loop = Loop(
+     name="research_loop",
+     agents=("researcher", "judge",),
+-    max_iterations=3,
++    max_iterations=4,
+     exit_when=ExitWhen(state="judge_feedback", field="status", equals="pass"),
+ )
+ 
+1 file(s) in build/ would change

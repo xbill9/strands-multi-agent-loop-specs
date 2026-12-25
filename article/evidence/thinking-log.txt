@@ -1,0 +1,2 @@
+INFO loop.leaf dropped 3685 characters of thinking
+

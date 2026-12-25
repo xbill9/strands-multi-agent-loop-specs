@@ -1,0 +1,18 @@
+python3 -m loopgen apply
+
+generated researcher, judge, content-builder, orchestrator in build/
+code zip 46.9 MB -> s3://strands-spec-agentcore-ACCOUNT_ID-us-east-1/code/19a88680c17d7f90.zip
+strands_spec_researcher: creating, which can take 10 minutes
+strands_spec_judge: creating, which can take 10 minutes
+strands_spec_content_builder: creating, which can take 10 minutes
+strands_spec_orchestrator: creating, which can take 10 minutes
+strands_spec_orchestrator: updated, version 2 READY
+strands_spec_judge: updated, version 2 READY
+strands_spec_content_builder: updated, version 2 READY
+strands_spec_researcher: updated, version 2 READY
+
+real	8m48.976s
+user	0m19.826s
+sys	0m1.257s
+
+[exited with code 0]

@@ -1,0 +1,3 @@
+content_builder  agent card unsigned 403, signed 200
+judge            agent card unsigned 403, signed 200
+researcher       agent card unsigned 403, signed 200

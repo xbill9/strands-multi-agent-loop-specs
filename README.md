@@ -56,6 +56,8 @@ Fifteen runs, five at a time (`results/20261225-aws/`):
 
 - 🟢 2 of the 3 handbook runs failed round one and passed round two, so the retry loop has run on Bedrock.
 - ⚠️ The handbook does not exist, and all 3 runs still ended in a pass.
+- ⚠️ The same fifteen prompts on the local agents (`results/20261225-local/`): 2 of 15 runs used all three rounds without a pass, and the course was still written. `exited` in the last line is `false` for those.
+- The evals on the same day gave the same counts as on 2026-12-23 (`results/20261225T193700Z-local/`).
 
 ## What a spec turns into
 
