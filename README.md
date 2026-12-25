@@ -44,8 +44,18 @@ Full runs, four topics each (coffee, Tokyo 2020, curling, A2A agent cards):
 
 - 🟢 On AgentCore, calls without a SigV4 signature are refused with 403.
 - ⚠️ The AgentCore runs were the first calls after the deployment.
-- ⚠️ A failed round has been exercised in the offline tests only, not on Bedrock.
-- ⚠️ `make destroy` has not been run.
+
+### AgentCore Runtime, 2026-12-25
+
+Fifteen runs, five at a time (`results/20261225-aws/`):
+
+| Prompt | Passed the judge in round one | Seconds |
+| --- | --- | --- |
+| the four topics, three runs each | 12 of 12 | 16.7 to 32.8 |
+| exact quotes from a fictional company's handbook, three runs | 1 of 3 | 18.2 to 37.3 |
+
+- 🟢 2 of the 3 handbook runs failed round one and passed round two, so the retry loop has run on Bedrock.
+- ⚠️ The handbook does not exist, and all 3 runs still ended in a pass.
 
 ## What a spec turns into
 
@@ -71,6 +81,8 @@ When `max_iterations` is used up without a pass, the content builder still runs,
 
 Bedrock runs `nova_grounding` inside the model call and streams the search as a tool block. Strands 1.70.0 takes that block for one of the agent's own tools, answers `Unknown tool: nova_grounding`, and calls the model again, which Bedrock rejects with a `ValidationException`. The `Bedrock` class in `loopgen/template/leaf.py` passes on the text, keeps the search queries for the evals, and drops the tool blocks. The cited pages go at the end of the reply under `Sources:`, and `make ask` prints them after the course: AWS requires citations to be kept and shown to end users.
 
+Nova sometimes opens a grounded reply with its reasoning as plain text in `<thinking>` tags. `Bedrock` drops blocks that open the reply and logs how many characters it dropped; the same tags later in the text are kept.
+
 ### Differences from the ADK build
 
 - The orchestrator is plain HTTP: `POST /run` streams one JSON line per agent turn. Strands' `A2AServer` serves an `Agent`, and the orchestrator is a `Graph`. The leaves are A2A.
@@ -92,7 +104,7 @@ make ask TARGET=aws
 make destroy        # deletes the runtimes, the role and the bucket
 ```
 
-`make apply` makes one S3 bucket for the code zip, one IAM role and four runtimes, and updates only what changed. The leaves are A2A runtimes and the orchestrator an HTTP runtime; the orchestrator signs its A2A calls with its role. The role may call the model, web grounding and these runtimes, write logs and read the zip. A new runtime took about eight minutes to become ready.
+`make apply` makes one S3 bucket for the code zip, one IAM role and four runtimes, and updates only what changed. The leaves are A2A runtimes and the orchestrator an HTTP runtime; the orchestrator signs its A2A calls with its role. The role may call the model, web grounding and these runtimes, write logs and read the zip. A new runtime took about eight minutes to become ready, and an update of all four about four and a half.
 
 `make up-docker` mounts `~/.aws` in the containers. `make up` runs the agents with `python3` instead. Released Strands needs `a2a-sdk<0.4`, so on a machine with a newer one use `make up-docker`.
 

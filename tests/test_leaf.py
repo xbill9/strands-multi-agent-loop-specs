@@ -69,6 +69,20 @@ class LeafTest(unittest.TestCase):
         reply, _ = ask("researcher", message(block(0, {"text": "facts"})))
         self.assertEqual((reply["text"], reply["searches"]), ("facts", []))
 
+    def test_thinking_that_opens_the_reply_is_dropped(self):
+        text = "<thinking>\nplan < 3 steps\n</thinking>\n\n<thinking>more</thinking>\n### Tokyo\nUse <thinking>tags</thinking>."
+        for size in (1, 7, len(text)):  # the tags can be split across deltas
+            with self.subTest(size=size):
+                parts = [block(0, {"text": text[i : i + size]}) for i in range(0, len(text), size)]
+                reply, _ = ask("researcher", message(*parts))
+                self.assertEqual(reply["text"], "### Tokyo\nUse <thinking>tags</thinking>.")
+
+    def test_text_that_only_looks_like_thinking_is_kept(self):
+        for text in ("<think", "<b>facts</b>", "<thinking>never closed"):
+            with self.subTest(text=text):
+                reply, _ = ask("researcher", message(*(block(0, {"text": c}) for c in text)))
+                self.assertEqual(reply["text"], text)
+
     def test_judge_reply_is_the_verdict_json(self):
         verdict = {"status": "pass", "feedback": "ok"}
         call = block(0, {"toolUse": {"input": json.dumps(verdict)}}, {"toolUse": {"toolUseId": "t1", "name": "JudgeFeedback"}})

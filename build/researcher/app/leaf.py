@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 from collections.abc import Callable
 
@@ -23,6 +24,10 @@ nova_grounding = {"systemTool": {"name": "nova_grounding"}}
 
 # Nova 2 Lite's default output limit can stop a course part way.
 MAX_TOKENS = 10000
+
+# Nova sometimes opens a grounded reply with its reasoning, as plain text in these tags.
+THINKING = "<thinking>"
+LEADING_THINKING = re.compile(r"\s*(<thinking>.*?</thinking>\s*)+", re.DOTALL)
 
 
 class Bedrock(BedrockModel):
@@ -45,13 +50,15 @@ class Bedrock(BedrockModel):
         Bedrock streams a built-in tool's call and result as tool blocks. Strands would take
         the call for one of the agent's own tools, fail to find it, and call the model again.
         The cited pages go at the end of the text: AWS requires that they stay with the output.
+        Thinking blocks that open the reply are dropped; the start is held back until it is clear
+        whether there is one. A block that never closes is passed on, so no reply is lost.
         """
         events = super().stream(*args, **kwargs)
         if not self._builtin:
             async for event in events:
                 yield event
             return
-        query, opened, sources = "", False, []
+        query, held, opened, sources = "", "", False, []
         async for event in events:
             if "contentBlockStart" in event:
                 query = ""
@@ -62,16 +69,28 @@ class Bedrock(BedrockModel):
                 if web.get("url") and web["url"] not in sources:
                     sources.append(web["url"])
                 if "text" in delta:
+                    text = delta["text"]
                     if not opened:
+                        held += text
+                        text = held[m.end() :] if (m := LEADING_THINKING.match(held)) else held
+                        start = text.lstrip()
+                        if start.startswith(THINKING) or THINKING.startswith(start):
+                            continue
+                        if text != held:
+                            log.info("dropped %d characters of thinking", len(held) - len(text))
+                        opened = True
                         yield {"contentBlockStart": {"start": {}}}
-                    opened = True
-                    yield {"contentBlockDelta": {"delta": {"text": delta["text"]}}}
+                    yield {"contentBlockDelta": {"delta": {"text": text}}}
             elif "contentBlockStop" in event:
                 if query:
                     self.searches.append(json.loads(query).get("query", query))
                     log.info("search %r", self.searches[-1])
                 query = ""
             else:
+                if "messageStop" in event and held and not opened and not LEADING_THINKING.fullmatch(held):
+                    opened = True
+                    yield {"contentBlockStart": {"start": {}}}
+                    yield {"contentBlockDelta": {"delta": {"text": held}}}
                 if "messageStop" in event and opened:
                     if sources:
                         text = "\n\nSources:\n" + "\n".join(f"- {u}" for u in sources)
